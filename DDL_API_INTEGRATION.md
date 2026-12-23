@@ -144,16 +144,20 @@ failing at the grab.
 
 | Adapter | Add | Status | Remove | Auth |
 | --- | --- | --- | --- | --- |
-| **JDownloader (cloud)** | `linkgrabberv2/addLinks` with `links`, `packageName`, `extractPassword`, `destinationFolder`, `autostart` | `downloadsV2/queryPackages` | `linkgrabberv2/abort` | E-Mail, Passwort, App-Key; die Abrufe sind HMAC-signiert |
-| **JDownloader (local)** | lokale JDownloader-API (later step) | Paketliste | Paket löschen | API-Key der Instanz |
+| **JDownloader** | `linkgrabberv2/addLinks` with `links`, `packageName`, `extractPassword`, `destinationFolder`, `autostart` — either through the relay server or through a direct connection to the device | `downloadsV2/queryPackages` | `linkgrabberv2/abort` | E-Mail, Passwort, App-Key; die Abrufe sind HMAC-signiert |
 | **Haul** | `POST /api/links` mit `links`, `packageName`, `targetDir`, `password`, `start: true` | `GET /api/packages?view=queue` | `DELETE /api/packages/{id}` | `Authorization: Bearer <API-Token>` |
 | **pyLoad** | `POST /api/add_package` mit `name`, `links`, `dest: 1` | `GET /api/get_queue` | `delete_packages` | API-Key `pl_…` **oder** Session + `X-CSRFToken` über `/json/add_package` |
 
-**The cloud device API comes first.** It works headless on a server and is fully
-documented. The local instance is a later step: it needs the "Deprecated API"
-option enabled in JDownloader's advanced options, a port the AoNarr host can reach,
-and its own key — that is a research task of its own, not a configuration toggle.
-Once both exist they stay selectable; the type distinguishes them.
+**One JDownloader adapter, two transports — and no deprecated API.** Both paths
+use the same device API and the same authentication (account credentials plus app
+key, HMAC-signed); they differ only in how the request reaches the device: through
+the relay server, or through a direct connection to the instance
+(`device/getDirectConnectionInfos`). The relay path comes first — it works headless
+and needs no port exposed. The direct path follows once the instance is reachable
+from the AoNarr host; both stay selectable per client entry.
+
+The local port that JDownloader itself labels "Deprecated API" is **not** used: a
+local instance is addressed through the direct connection instead.
 
 **pyLoad's authentication has to be verified against a running instance before
 this ships.** pyLoad-ng offers two ways in: the core API (`/api/add_package`,
@@ -211,8 +215,9 @@ a separate gate. Both are part of `.github/workflows/server-tests.yml`.
    [#100](https://github.com/aon082910/AoNarr/issues/100).
 2. `ddl-api` indexer protocol + the DDL branch of the grab.
 3. `addLinks` on the adapter interface.
-4. The three adapters — JDownloader via the cloud device API first; the local
-   instance and pyLoad's authentication are settled as part of it.
+4. The three adapters — JDownloader via the relay server first; the direct
+   connection to a local instance and pyLoad's authentication are settled as part
+   of it.
 5. The handover: fetch the links, hand them to the download client, import from
    there.
 
